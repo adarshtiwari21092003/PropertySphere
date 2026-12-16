@@ -542,6 +542,4 @@ app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ error: { code: "INTERNAL_ERROR", message: "An unexpected server error occurred" } });
 });
 
-
-
-
+export default app;
