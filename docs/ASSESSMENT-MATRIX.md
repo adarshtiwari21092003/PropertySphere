@@ -1,30 +1,51 @@
-# PropertySphere — Assessment Evidence Matrix
+﻿# PropertySphere — Assessment Evidence Matrix
 
-This matrix maps the 15 Orion LMS assessments to the implementation in this repository. A listed code location is evidence of an implementation scaffold, not proof of a production integration or passing assessment. Run the documented checks and capture the resulting output before submission.
+Updated: 2026-12-16
 
-| # | Assessment | Current implementation/evidence | Remaining verification or work |
+Status reflects repository inspection and tests actually executed.
+Implemented scaffolds are not treated as production-complete integrations.
+
+| # | Assessment | Status | Evidence |
 |---|---|---|---|
-| 01 | Property frontend | `apps/web/src/app/page.tsx`, `globals.css` | Connect screens to live API; add full owner/broker/tenant portals and Playwright flows |
-| 02 | Property backend APIs | `apps/api/src/app.ts` | Complete units, visits, applications, payments, rent and document endpoints |
-| 03 | Relational database | `apps/api/prisma/schema.prisma` | Generate and apply migrations; add seed and DB integration tests |
-| 04 | Authorization | JWT auth and role middleware in `apps/api/src/app.ts` | Add resource-level policy tests for every route and document access |
-| 05 | Python analytics | `apps/analytics/main.py` | Benchmark with representative data; validate assumptions with evaluator |
-| 06 | Geospatial search | Haversine `/search/nearby` | Replace approximation with PostGIS if required; add area aggregation |
-| 07 | Rental lifecycle | Lease state checks and activation endpoint | Add approval, visit, renewal, rent-due jobs and full state transition tests |
-| 08 | Integrations | Integration boundaries documented | Maps, object storage, e-sign sandbox, payment sandbox and notifications are not connected yet |
-| 09 | Docker stack | `docker-compose.yml`, service Dockerfiles | Build and run on target machine; add worker service and persistent backup test |
-| 10 | Git collaboration | Git-ready repository structure | Configure protected branches, PR review and release tags in GitHub |
-| 11 | CI/CD | `.github/workflows/ci.yml` | Add lint, security scan, container build and deployment secrets/environments |
-| 12 | Workflow testing | API and analytics starter tests | Add DB-backed concurrency, duplicate, deposit, renewal and failure-path tests |
-| 13 | API documentation | `docs/openapi.yaml`, Postman collection | Keep generated spec synchronized with implemented routes |
-| 14 | Deployment | Deployment guide | Deploy services, HTTPS, private database, backup and monitoring |
-| 15 | Incident simulation | `docs/INCIDENT-PLAYBOOK.md` | Reproduce scenarios against a running environment and attach regression evidence |
+| 01 | Property frontend | Partial | apps/web/src/app/page.tsx; frontend HTTP 200 |
+| 02 | Property backend APIs | Partial | apps/api/src/app.ts; API build successful |
+| 03 | Relational database | Verified core | Prisma schema; 2 migrations; database up to date |
+| 04 | Authorization | Partial | JWT and role middleware; policy coverage incomplete |
+| 05 | Python analytics | Verified core | apps/analytics/main.py; 4 pytest tests passed |
+| 06 | Geospatial search | Partial | Haversine nearby search scaffold |
+| 07 | Rental lifecycle | Partial | Application approval and pending lease workflow manually tested |
+| 08 | External integrations | Pending | Maps, payments, e-sign and storage integrations not connected |
+| 09 | Docker deployment | Verified locally | 5 containers running; 3 health checks HTTP 200 |
+| 10 | Git collaboration | Verified basic | GitHub main branch; commit 9443b08 pushed |
+| 11 | CI/CD | Partial | .github/workflows/ci.yml exists; remote successful run not verified |
+| 12 | Workflow testing | Verified core | API 3/3 and analytics 4/4 tests passed |
+| 13 | API documentation | Partial | docs/openapi.yaml and Postman collection present |
+| 14 | Cloud deployment | Pending | Local Docker environment verified; public deployment not verified |
+| 15 | Incident simulation | Partial | docs/INCIDENT-PLAYBOOK.md exists; simulation evidence pending |
 
-## Evidence capture checklist
-- [ ] Screenshots for each role and key workflow.
-- [ ] API test run and Python pytest output.
-- [ ] Database migration and seed output.
-- [ ] Docker Compose health output.
-- [ ] GitHub Actions successful run.
-- [ ] Live HTTPS URLs and health checks.
-- [ ] Incident reproduction, root cause, fix and regression test.
+## Verification evidence
+
+- Frontend: HTTP 200 at localhost:3000
+- API: HTTP 200 at localhost:4000/health
+- Analytics: HTTP 200 at localhost:8001/health
+- API automated tests: 3 passed
+- Analytics automated tests: 4 passed
+- API TypeScript build: passed
+- Prisma migrations: 2 found; schema up to date
+- Docker Compose: 5 containers running
+- GitHub commit: 9443b08
+
+## Remaining work
+
+- Complete role-specific frontend workflows and API coverage.
+- Add authorization and database integration tests.
+- Connect external integrations.
+- Verify CI remotely.
+- Deploy publicly with HTTPS and monitoring.
+- Run and document incident simulations.
+- Capture screenshots and test logs for submission.
+
+## Submission note
+
+This matrix distinguishes locally verified functionality from partial implementation
+and pending production integrations. It does not claim all 15 assessments are complete.
