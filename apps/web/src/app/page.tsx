@@ -1,4 +1,5 @@
 "use client";
+import ModulePage from "../components/modules/ModulePages";
 
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -251,6 +252,8 @@ export default function HomePage() {
         </header>
 
         <div className="content">
+          {active === "Overview" ? (
+          <>
           <div className="welcome-row"><div><div className="eyebrow"><Sparkles size={13}/> MONDAY, 16 DECEMBER 2026</div><h1>{active === "Overview" ? "Good afternoon, Alex" : active}</h1><p className="subtitle">Here’s what’s happening across your property portfolio today.</p></div><div className="welcome-actions"><button className="btn-secondary" onClick={() => setNotice("Report export is available after connecting portfolio data.")}><FileText size={16}/> Export report</button><button className="btn-primary" onClick={() => setShowModal(true)}><Plus size={17}/> Add property</button></div></div>
 
           <div className="insight-banner"><div className="insight-symbol"><Sparkles size={18}/></div><div className="insight-copy"><b>Your portfolio pulse</b><span>Occupancy is up <strong>4.8%</strong> this month. Two listings could use a refresh to improve enquiry quality.</span></div><button onClick={() => setActive("Analytics")}>View insights <ArrowUpRight size={14}/></button><button className="banner-close" onClick={() => setNotice("Insight dismissed.")}><X size={15}/></button></div>
@@ -279,7 +282,14 @@ export default function HomePage() {
             <section className="panel tasks-panel"><div className="panel-head"><div><h2>Today’s priorities</h2><p>A little focus goes a long way</p></div><span className="task-count">3 tasks</span></div><Task title="Review 2 new applications" meta="Leasing · Due today" checked={false}/><Task title="Approve AC maintenance quote" meta="Facility · Due by 4:00 PM" checked={false}/><Task title="Share lease renewal draft" meta="Documents · Due tomorrow" checked={true}/><button className="activity-link" onClick={() => setActive("Leasing")}>Open task manager <ArrowUpRight size={14}/></button></section>
           </div>
           <footer><span>© 2026 PropertySphere Technologies</span><span><ShieldCheck size={13}/> Secure workspace <i/> Built for better living</span></footer>
-        </div>
+                  </>
+          ) : (
+            <ModulePage
+              active={active}
+              items={items} token={token}
+              onAddProperty={() => setShowModal(true)}
+            />
+          )}</div>
       </section>
 
       {notice && <div className="toast"><span>{notice}</span><button onClick={() => setNotice("")}><X size={15}/></button></div>}
@@ -287,6 +297,7 @@ export default function HomePage() {
     </main>
   );
 }
+
 
 function Stat({label,value,delta,trend,icon,tint,note}:{label:string;value:string;delta:string;trend:"up"|"down";icon:React.ReactNode;tint:string;note:string}) {
   return <div className="stat-card"><div className="stat-top"><span>{label}</span><div className={`stat-icon ${tint}`}>{icon}</div></div><div className="stat-value">{value}</div><div className="stat-foot"><span className={trend === "up" ? "positive" : "negative"}>{trend === "up" ? <ArrowUpRight size={13}/> : <ArrowDownRight size={13}/>} {delta}</span><span>{note}</span></div></div>;

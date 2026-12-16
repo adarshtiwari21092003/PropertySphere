@@ -27,6 +27,7 @@ services:
       DATABASE_URL: postgresql://property:property_dev@postgres:5432/propertysphere?schema=public
       REDIS_URL: redis://redis:6379
       API_PORT: 4000
+      WEB_ORIGIN: http://localhost:3000
     ports: ["4000:4000"]
     depends_on:
       postgres: { condition: service_healthy }
@@ -42,4 +43,3 @@ services:
     depends_on: [api]
 volumes:
   postgres_data:
-

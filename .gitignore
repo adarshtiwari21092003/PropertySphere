@@ -19,3 +19,4 @@ last-application-id.txt
 *.before-*
 *.maintenance-backup
 last-application-id.txt
+.vercel
