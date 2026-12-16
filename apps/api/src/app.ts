@@ -486,9 +486,54 @@ app.post("/api/v1/leases/:id/activate", auth, allow(Role.ADMIN, Role.OWNER), asy
   const updated = await prisma.$transaction(async tx => tx.lease.update({ where: { id: lease.id }, data: { status: LeaseStatus.ACTIVE } }));
   res.json({ data: updated });
 }));
-app.get("/api/v1/analytics/summary", auth, allow(Role.ADMIN, Role.OWNER, Role.FACILITY_MANAGER), asyncRoute(async (_req, res) => {
-  const [properties, units, leases, maintenance] = await Promise.all([prisma.property.count(), prisma.unit.count(), prisma.lease.count({ where: { status: "ACTIVE" } }), prisma.maintenanceRequest.count({ where: { status: { in: ["OPEN", "ASSIGNED", "IN_PROGRESS"] } } })]);
-  res.json({ data: { properties, units, activeLeases: leases, openMaintenance: maintenance, occupancyRate: units ? Math.round(leases / units * 10000) / 100 : 0 } });
+app.get("/api/v1/analytics/summary", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(async (req, res) => {
+  const propertyScope = req.user!.role === Role.OWNER
+    ? { ownerId: req.user!.id }
+    : {};
+
+  const ownedProperties = req.user!.role === Role.OWNER
+    ? await prisma.property.findMany({
+        where: propertyScope,
+        select: { id: true }
+      })
+    : [];
+
+  const maintenanceScope = req.user!.role === Role.OWNER
+    ? { propertyId: { in: ownedProperties.map(property => property.id) } }
+    : {};
+
+  const [properties, units, leases, maintenance] = await Promise.all([
+    prisma.property.count({
+      where: propertyScope
+    }),
+    prisma.unit.count({
+      where: { property: propertyScope }
+    }),
+    prisma.lease.count({
+      where: {
+        status: LeaseStatus.ACTIVE,
+        unit: { property: propertyScope }
+      }
+    }),
+    prisma.maintenanceRequest.count({
+      where: {
+        status: { in: ["OPEN", "ASSIGNED", "IN_PROGRESS"] },
+        ...maintenanceScope
+      }
+    })
+  ]);
+
+  res.json({
+    data: {
+      properties,
+      units,
+      activeLeases: leases,
+      openMaintenance: maintenance,
+      occupancyRate: units
+        ? Math.round(leases / units * 10000) / 100
+        : 0
+    }
+  });
 }));
 
 app.use((_req, res) => res.status(404).json({ error: { code: "NOT_FOUND", message: "Route not found" } }));

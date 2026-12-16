@@ -13,6 +13,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm install
       - run: npx prisma generate --schema apps/api/prisma/schema.prisma
+      - run: npm test -w @propertysphere/api
       - run: npm run build -w @propertysphere/api
   analytics:
     runs-on: ubuntu-latest

@@ -65,57 +65,80 @@ export default function HomePage() {
   const [propertyCity, setPropertyCity] = useState("");
   const [items, setItems] = useState<Property[]>([]);
   const [token, setToken] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authMode, setAuthMode] = useState<"login" | "register">("login");
+  const [registerName, setRegisterName] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
-
-    async function loadProperties() {
-      try {
-        const loginResponse = await fetch(`${API_URL}/api/v1/auth/login`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            email: "owner@demo.propertysphere.test",
-            password: "DemoOwner123!"
-          })
-        });
-
-        if (!loginResponse.ok) {
-          throw new Error("Demo login failed. Check that the API is running.");
-        }
-
-        const login = await loginResponse.json();
-        const accessToken = login.data.token;
-
-        const response = await fetch(`${API_URL}/api/v1/properties`, {
-          headers: { Authorization: `Bearer ${accessToken}` }
-        });
-
-        if (!response.ok) {
-          throw new Error("Could not load properties from the API.");
-        }
-
-        const result = await response.json();
-
-        if (!cancelled) {
-          setToken(accessToken);
-          setItems((result.data || []).map(mapProperty));
-        }
-      } catch (error) {
-        if (!cancelled) {
-          setNotice(error instanceof Error ? error.message : "API connection failed.");
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-
-    loadProperties();
-    return () => { cancelled = true; };
+    setLoading(false);
   }, []);
 
+  async function login(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthLoading(true);
+    setNotice("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/v1/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), password })
+      });
+
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error?.message || "Login failed.");
+
+      if (!["OWNER", "ADMIN"].includes(result.data.user.role)) {
+        throw new Error("Owner or Administrator access required.");
+      }
+
+      const accessToken = result.data.token;
+      const propertyResponse = await fetch(`${API_URL}/api/v1/properties`, {
+        headers: { Authorization: `Bearer ${accessToken}` }
+      });
+
+      const propertyResult = await propertyResponse.json();
+      if (!propertyResponse.ok) throw new Error("Unable to load properties.");
+
+      setToken(accessToken);
+      setItems((propertyResult.data || []).map(mapProperty));
+      setPassword("");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Login failed.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
+  async function register(e: React.FormEvent) {
+    e.preventDefault();
+    setAuthLoading(true);
+    setNotice("");
+
+    try {
+      const response = await fetch(`${API_URL}/api/v1/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: registerName, email, password })
+      });
+
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(result.error?.message || "Registration failed.");
+      }
+
+      setNotice("Account created. Please sign in. Owner/Admin dashboard access requires an authorized account.");
+      setAuthMode("login");
+      setPassword("");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Registration failed.");
+    } finally {
+      setAuthLoading(false);
+    }
+  }
   const visible = useMemo(() => items.filter(p =>
     (filter === "All" || p.status === filter) &&
     `${p.name} ${p.address} ${p.id}`.toLowerCase().includes(query.toLowerCase())
@@ -161,6 +184,51 @@ export default function HomePage() {
     }
   }
 
+  if (!token) {
+    return (
+      <main style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#f3f5f8", padding: 24 }}>
+        <form onSubmit={authMode === "login" ? login : register} style={{ width: "100%", maxWidth: 420, display: "grid", gap: 16, background: "#fff", padding: 32, borderRadius: 18, boxShadow: "0 16px 50px #14213d18" }}>
+          <div>
+            <h1 style={{ fontSize: 30, fontWeight: 750, color: "#17233b" }}>PropertySphere</h1>
+            <p style={{ color: "#667085", marginTop: 6 }}> {authMode === "login" ? "Sign in to your property workspace." : "Create your PropertySphere account."}</p>
+          </div>
+
+          {authMode === "register" && (
+            <label style={{ display: "grid", gap: 6, fontSize: 14 }}>
+              Full name
+              <input required value={registerName} onChange={e => setRegisterName(e.target.value)} style={{ padding: 12, border: "1px solid #d0d5dd", borderRadius: 8 }} />
+            </label>
+          )}
+
+          <label style={{ display: "grid", gap: 6, fontSize: 14 }}>
+            Email
+            <input required type="email" value={email} onChange={e => setEmail(e.target.value)} style={{ padding: 12, border: "1px solid #d0d5dd", borderRadius: 8 }} />
+          </label>
+
+          <label style={{ display: "grid", gap: 6, fontSize: 14 }}>
+            Password
+            <input required type="password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} style={{ padding: 12, border: "1px solid #d0d5dd", borderRadius: 8 }} />
+          </label>
+
+          {notice && <p role="alert" style={{ color: "#b42318", fontSize: 13 }}>{notice}</p>}
+
+          <button type="submit" disabled={authLoading} style={{ padding: 13, borderRadius: 8, background: "#172b4d", color: "white", fontWeight: 650, cursor: "pointer" }}>
+            {authLoading ? "Please wait..." : authMode === "login" ? "Sign in" : "Create account"}
+          </button>
+
+          <p style={{ textAlign: "center", fontSize: 14, color: "#667085" }}>
+            {authMode === "login" ? "New to PropertySphere?" : "Already have an account?"}
+            {" "}
+            <button type="button" onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setNotice(""); }} style={{ color: "#2457a7", fontWeight: 650 }}>
+              {authMode === "login" ? "Register" : "Sign in"}
+            </button>
+          </p>
+
+          {authMode === "register" && <p style={{ fontSize: 12, color: "#667085" }}>Public registration creates a standard user account. Owner/Admin workspace access is assigned by an administrator.</p>}
+        </form>
+      </main>
+    );
+  }
   return (
     <main className="app-shell">
       <aside className={`sidebar ${menuOpen ? "sidebar-open" : ""}`}>
