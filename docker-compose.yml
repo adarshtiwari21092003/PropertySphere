@@ -33,7 +33,7 @@ services:
       redis: { condition: service_healthy }
   analytics:
     build: ./apps/analytics
-    ports: ["8000:8000"]
+    ports: ["8001:8000"]
   web:
     build: ./apps/web
     environment:
