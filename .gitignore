@@ -1,0 +1,21 @@
+node_modules
+.next
+dist
+coverage
+.env
+.env.*
+!.env.example
+__pycache__
+.pytest_cache
+.venv
+*.pyc
+.DS_Store
+
+# Local test artifacts
+last-application-id.txt
+
+# Local backup files
+*.backup
+*.before-*
+*.maintenance-backup
+last-application-id.txt

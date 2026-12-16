@@ -1,0 +1,24 @@
+name: PropertySphere CI
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm install
+      - run: npx prisma generate --schema apps/api/prisma/schema.prisma
+      - run: npm run build -w @propertysphere/api
+  analytics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r apps/analytics/requirements.txt
+      - run: cd apps/analytics && pytest -q

@@ -1,0 +1,119 @@
+openapi: 3.0.3
+info:
+  title: PropertySphere API
+  version: 1.0.0
+  description: Initial API contract. Extend this document whenever endpoints are added or changed.
+servers:
+  - url: http://localhost:4000
+paths:
+  /health:
+    get:
+      summary: Service health
+      responses:
+        '200': { description: Healthy }
+  /api/v1/auth/register:
+    post:
+      summary: Register prospective tenant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, password]
+              properties:
+                name: { type: string, minLength: 2 }
+                email: { type: string, format: email }
+                password: { type: string, minLength: 10 }
+      responses:
+        '201': { description: Created }
+        '400': { description: Validation error }
+  /api/v1/auth/login:
+    post:
+      summary: Login
+      responses:
+        '200': { description: Token issued }
+        '401': { description: Invalid credentials }
+  /api/v1/properties:
+    get:
+      summary: Search properties
+      parameters:
+        - in: query
+          name: city
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1 }
+        - in: query
+          name: limit
+          schema: { type: integer, minimum: 1, maximum: 50 }
+      responses:
+        '200': { description: Paginated properties }
+    post:
+      summary: Create property
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Property created }
+        '403': { description: Forbidden }
+  /api/v1/listings:
+    get:
+      summary: Published listings
+      responses:
+        '200': { description: Listings }
+    post:
+      summary: Publish listing
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Listing created }
+  /api/v1/inquiries:
+    post:
+      summary: Submit inquiry
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Inquiry created }
+  /api/v1/leases:
+    get:
+      summary: List leases visible to the caller
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Leases }
+  /api/v1/leases/{id}/activate:
+    post:
+      summary: Activate eligible lease after approval and signature stage
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Activated }
+        '409': { description: Invalid state or overlapping lease }
+  /api/v1/maintenance:
+    get:
+      summary: List maintenance requests
+      security: [{ bearerAuth: [] }]
+      responses:
+        '200': { description: Maintenance requests }
+    post:
+      summary: Create maintenance request
+      security: [{ bearerAuth: [] }]
+      responses:
+        '201': { description: Created }
+  /api/v1/maintenance/{id}/status:
+    patch:
+      summary: Update maintenance status
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Updated }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

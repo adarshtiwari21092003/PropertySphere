@@ -1,0 +1,22 @@
+{
+  "name": "propertysphere",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/web",
+    "apps/api"
+  ],
+  "scripts": {
+    "dev": "concurrently \"npm run dev -w @propertysphere/api\" \"npm run dev -w @propertysphere/web\"",
+    "build": "npm run build -w @propertysphere/api && npm run build -w @propertysphere/web",
+    "test": "npm run test -w @propertysphere/api",
+    "db:generate": "npm run db:generate -w @propertysphere/api",
+    "db:migrate": "npm run db:migrate -w @propertysphere/api"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "concurrently": "^9.1.2",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^4.3.5"
+  }
+}

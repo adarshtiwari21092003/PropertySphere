@@ -1,0 +1,191 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  OWNER
+  BROKER
+  PROSPECTIVE_TENANT
+  TENANT
+  FACILITY_MANAGER
+}
+
+enum ListingStatus {
+  DRAFT
+  PUBLISHED
+  RENTED
+  ARCHIVED
+}
+
+enum LeaseStatus {
+  DRAFT
+  PENDING_SIGNATURE
+  ACTIVE
+  EXPIRED
+  TERMINATED
+}
+
+enum ApplicationStatus {
+  SUBMITTED
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  WITHDRAWN
+}
+
+enum MaintenanceStatus {
+  OPEN
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CANCELLED
+}
+
+model User {
+  id              String        @id @default(cuid())
+  name            String
+  email           String        @unique
+  passwordHash    String
+  role            Role          @default(PROSPECTIVE_TENANT)
+  createdAt       DateTime      @default(now())
+  ownedProperties Property[]    @relation("OwnerProperties")
+  inquiries       Inquiry[]
+  applications    Application[]
+  leases          Lease[]       @relation("TenantLeases")
+}
+
+model Property {
+  id          String    @id @default(cuid())
+  ownerId     String
+  name        String
+  description String?
+  address     String
+  city        String
+  latitude    Float?
+  longitude   Float?
+  createdAt   DateTime  @default(now())
+  owner       User      @relation("OwnerProperties", fields: [ownerId], references: [id])
+  units       Unit[]
+  listings    Listing[]
+
+  @@index([city])
+  @@index([ownerId])
+}
+
+model Unit {
+  id           String        @id @default(cuid())
+  propertyId   String
+  unitNumber   String
+  bedrooms     Int           @default(1)
+  bathrooms    Int           @default(1)
+  areaSqFt     Int?
+  property     Property      @relation(fields: [propertyId], references: [id])
+  leases       Lease[]
+  applications Application[]
+
+  @@unique([propertyId, unitNumber])
+}
+
+model Listing {
+  id          String        @id @default(cuid())
+  propertyId  String
+  title       String
+  monthlyRent Int
+  status      ListingStatus @default(DRAFT)
+  publishedAt DateTime?
+  property    Property      @relation(fields: [propertyId], references: [id])
+  inquiries   Inquiry[]
+
+  @@index([status, monthlyRent])
+}
+
+model Inquiry {
+  id        String   @id @default(cuid())
+  listingId String
+  userId    String
+  message   String
+  createdAt DateTime @default(now())
+  listing   Listing  @relation(fields: [listingId], references: [id])
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+model Application {
+  id        String            @id @default(cuid())
+  userId    String
+  unitId    String
+  status    ApplicationStatus @default(SUBMITTED)
+  createdAt DateTime          @default(now())
+  user      User              @relation(fields: [userId], references: [id])
+  unit      Unit              @relation(fields: [unitId], references: [id])
+
+  @@unique([userId, unitId])
+}
+
+model Lease {
+  id        String      @id @default(cuid())
+  unitId    String
+  tenantId  String
+  startDate DateTime
+  endDate   DateTime
+  rent      Int
+  status    LeaseStatus @default(DRAFT)
+  unit      Unit        @relation(fields: [unitId], references: [id])
+  tenant    User        @relation("TenantLeases", fields: [tenantId], references: [id])
+
+  @@index([unitId, status, startDate, endDate])
+}
+
+model RentSchedule {
+  id      String    @id @default(cuid())
+  leaseId String
+  dueDate DateTime
+  amount  Int
+  paidAt  DateTime?
+
+  @@unique([leaseId, dueDate])
+}
+
+model Deposit {
+  id      String @id @default(cuid())
+  leaseId String @unique
+  amount  Int
+  status  String @default("HELD")
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  leaseId   String
+  amount    Int
+  reference String   @unique
+  status    String   @default("PENDING")
+  createdAt DateTime @default(now())
+}
+
+model MaintenanceRequest {
+  id          String            @id @default(cuid())
+  propertyId  String
+  unitLabel   String?
+  title       String
+  description String
+  status      MaintenanceStatus @default(OPEN)
+  assignedTo  String?
+  createdAt   DateTime          @default(now())
+
+  @@index([status, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  createdAt  DateTime @default(now())
+}
