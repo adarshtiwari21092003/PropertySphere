@@ -7,6 +7,7 @@ describe("authorization - protected routes", () => {
     ["GET", "/api/v1/properties"],
     ["GET", "/api/v1/properties/nearby"],
     ["POST", "/api/v1/properties"],
+    ["PATCH", "/api/v1/properties/cm_test"],
     ["POST", "/api/v1/listings"],
     ["GET", "/api/v1/maintenance"],
     ["POST", "/api/v1/maintenance"],
@@ -22,7 +23,9 @@ describe("authorization - protected routes", () => {
       const response =
         method === "GET"
           ? await request(app).get(path)
-          : await request(app).post(path).send({});
+          : method === "POST"
+            ? await request(app).post(path).send({})
+            : await request(app).patch(path).send({});
 
       expect(response.status).toBe(401);
     }

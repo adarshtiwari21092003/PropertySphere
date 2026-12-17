@@ -97,6 +97,43 @@ app.get("/api/v1/properties", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(as
     pagination: { page, limit, total, pages: Math.ceil(total / limit) }
   });
 }));
+app.patch("/api/v1/properties/:id", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(async (req, res) => {
+  const parsed = z.object({
+    name: z.string().min(2).max(120).optional(),
+    address: z.string().min(5).optional(),
+    city: z.string().min(2).optional(),
+    description: z.string().max(2000).nullable().optional(),
+    latitude: z.number().min(-90).max(90).nullable().optional(),
+    longitude: z.number().min(-180).max(180).nullable().optional()
+  }).strict().refine(data => Object.keys(data).length > 0).safeParse(req.body);
+
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+
+  const existing = await prisma.property.findUnique({
+    where: { id: String(req.params.id) },
+    select: { id: true, ownerId: true, latitude: true, longitude: true }
+  });
+
+  if (!existing || (req.user!.role === Role.OWNER && existing.ownerId !== req.user!.id)) {
+    return res.status(404).json({ error: { code: "PROPERTY_NOT_FOUND" } });
+  }
+
+  const nextLatitude = parsed.data.latitude !== undefined ? parsed.data.latitude : existing.latitude;
+  const nextLongitude = parsed.data.longitude !== undefined ? parsed.data.longitude : existing.longitude;
+
+  if ((nextLatitude === null) !== (nextLongitude === null)) {
+    return res.status(400).json({ error: { code: "INVALID_COORDINATE_PAIR" } });
+  }
+
+  const updated = await prisma.property.update({
+    where: { id: existing.id },
+    data: parsed.data
+  });
+
+  res.json({ data: updated });
+}));
 app.get("/api/v1/properties/nearby", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(async (req, res) => {
   const parsed = z.object({
     latitude: z.coerce.number().min(-90).max(90),
@@ -137,12 +174,17 @@ app.get("/api/v1/properties/nearby", auth, allow(Role.ADMIN, Role.OWNER), asyncR
   };
 
   const data = properties
-    .map(property => ({
-      ...property,
-      distanceKm: Number(distanceKm(latitude, longitude, property.latitude!, property.longitude!).toFixed(2))
-    }))
-    .filter(property => property.distanceKm <= radiusKm)
-    .sort((a, b) => a.distanceKm - b.distanceKm);
+    .map(property => {
+      const exactDistance = distanceKm(latitude, longitude, property.latitude!, property.longitude!);
+      return {
+        ...property,
+        distanceKm: Number(exactDistance.toFixed(2)),
+        exactDistance
+      };
+    })
+    .filter(property => property.exactDistance <= radiusKm)
+    .sort((a, b) => a.exactDistance - b.exactDistance)
+    .map(({ exactDistance, ...property }) => property);
 
   res.json({ data, count: data.length, radiusKm, method: "Haversine" });
 }));
