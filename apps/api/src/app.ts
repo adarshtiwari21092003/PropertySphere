@@ -32,6 +32,47 @@ const allow = (...roles: Role[]) => (req: AuthRequest, res: Response, next: Next
   next();
 };
 
+type GeocodeResult = {
+  displayName: string;
+  latitude: number;
+  longitude: number;
+  category?: string;
+  type?: string;
+};
+
+const geocodeCache = new Map<string, { expiresAt: number; data: GeocodeResult[] }>();
+let nominatimLastRequestAt = 0;
+let nominatimQueue: Promise<void> = Promise.resolve();
+
+async function requestNominatim(url: string): Promise<unknown> {
+  const request = nominatimQueue.then(async () => {
+    const wait = Math.max(0, 1100 - (Date.now() - nominatimLastRequestAt));
+    if (wait > 0) await new Promise(resolve => setTimeout(resolve, wait));
+
+    nominatimLastRequestAt = Date.now();
+
+    const response = await fetch(url, {
+      headers: {
+        "User-Agent": "PropertySphere/1.0 (https://github.com/adarshtiwari21092003/PropertySphere)",
+        "Accept-Language": "en"
+      },
+      signal: AbortSignal.timeout(10000)
+    });
+
+    if (!response.ok) throw new Error("Geocoding provider unavailable");
+    return response.json();
+  });
+
+  nominatimQueue = request.then(() => undefined, () => undefined);
+  return request;
+}
+
+const geocodeRateLimit = rateLimit({
+  windowMs: 60_000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false
+});
 app.get("/health", (_req, res) => res.json({ status: "ok", service: "propertysphere-api", timestamp: new Date().toISOString() }));
 app.get("/api/v1/health/ready", asyncRoute(async (_req, res) => {
   await prisma.$queryRaw`SELECT 1`; res.json({ status: "ready", database: "connected" });
@@ -68,6 +109,74 @@ app.get("/api/v1/auth/me", auth, asyncRoute(async (req, res) => {
   res.json({ data: user });
 }));
 
+app.get("/api/v1/integrations/geocode", geocodeRateLimit, auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(async (req, res) => {
+  const parsed = z.object({
+    q: z.string().trim().min(3).max(200)
+  }).safeParse(req.query);
+
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "INVALID_QUERY" } });
+  }
+
+  const query = parsed.data.q;
+  const cacheKey = query.toLowerCase();
+  const cached = geocodeCache.get(cacheKey);
+
+  if (cached && cached.expiresAt > Date.now()) {
+    return res.json({ data: cached.data, source: "OpenStreetMap Nominatim", cached: true });
+  }
+
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("limit", "5");
+  url.searchParams.set("q", query);
+
+  try {
+    const raw = await requestNominatim(url.toString());
+
+    const schema = z.array(z.object({
+      display_name: z.string(),
+      lat: z.string(),
+      lon: z.string(),
+      category: z.string().optional(),
+      type: z.string().optional()
+    }));
+
+    const upstream = schema.safeParse(raw);
+    if (!upstream.success) {
+      return res.status(502).json({ error: { code: "INVALID_PROVIDER_RESPONSE" } });
+    }
+
+    const data: GeocodeResult[] = upstream.data.map(item => ({
+      displayName: item.display_name,
+      latitude: Number(item.lat),
+      longitude: Number(item.lon),
+      category: item.category,
+      type: item.type
+    })).filter(item =>
+      Number.isFinite(item.latitude) &&
+      Number.isFinite(item.longitude) &&
+      item.latitude >= -90 && item.latitude <= 90 &&
+      item.longitude >= -180 && item.longitude <= 180
+    );
+
+    if (geocodeCache.size >= 500) {
+      const oldestKey = geocodeCache.keys().next().value;
+      if (oldestKey) geocodeCache.delete(oldestKey);
+    }
+
+    geocodeCache.set(cacheKey, {
+      expiresAt: Date.now() + 24 * 60 * 60 * 1000,
+      data
+    });
+
+    return res.json({ data, source: "OpenStreetMap Nominatim", cached: false });
+  } catch {
+    return res.status(502).json({
+      error: { code: "GEOCODING_PROVIDER_UNAVAILABLE" }
+    });
+  }
+}));
 app.get("/api/v1/properties", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(async (req, res) => {
   const page = Math.max(1, Number(req.query.page) || 1);
   const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 12));

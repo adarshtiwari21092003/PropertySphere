@@ -217,6 +217,36 @@ paths:
           description: Authentication required
         '403':
           description: Insufficient permissions
+  /api/v1/integrations/geocode:
+    get:
+      security:
+        - bearerAuth: []
+      operationId: geocodeAddress
+      tags:
+        - Integrations
+      summary: Convert an address into geographic coordinates
+      description: Uses OpenStreetMap Nominatim with per-instance caching and request serialization.
+      parameters:
+        - in: query
+          name: q
+          required: true
+          schema:
+            type: string
+            minLength: 3
+            maxLength: 200
+      responses:
+        '200':
+          description: Geocoding results
+        '400':
+          description: Invalid address query
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+        '429':
+          description: Rate limit exceeded
+        '502':
+          description: Geocoding provider unavailable
   /api/v1/properties:
     get:
       operationId: getApiV1Properties
