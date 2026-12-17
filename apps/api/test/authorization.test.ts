@@ -1,10 +1,11 @@
-﻿import request from "supertest";
+import request from "supertest";
 import { app } from "../src/app";
 
 describe("authorization - protected routes", () => {
   const protectedRoutes = [
     ["GET", "/api/v1/auth/me"],
     ["GET", "/api/v1/properties"],
+    ["GET", "/api/v1/properties/nearby"],
     ["POST", "/api/v1/properties"],
     ["POST", "/api/v1/listings"],
     ["GET", "/api/v1/maintenance"],

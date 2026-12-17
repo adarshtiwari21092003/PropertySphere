@@ -97,6 +97,55 @@ app.get("/api/v1/properties", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(as
     pagination: { page, limit, total, pages: Math.ceil(total / limit) }
   });
 }));
+app.get("/api/v1/properties/nearby", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(async (req, res) => {
+  const parsed = z.object({
+    latitude: z.coerce.number().min(-90).max(90),
+    longitude: z.coerce.number().min(-180).max(180),
+    radiusKm: z.coerce.number().positive().max(500).default(25)
+  }).safeParse(req.query);
+
+  if (!parsed.success) {
+    return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });
+  }
+
+  const { latitude, longitude, radiusKm } = parsed.data;
+
+  const properties = await prisma.property.findMany({
+    where: {
+      latitude: { not: null },
+      longitude: { not: null },
+      ...(req.user!.role === Role.OWNER ? { ownerId: req.user!.id } : {})
+    },
+    select: {
+      id: true,
+      name: true,
+      address: true,
+      city: true,
+      latitude: true,
+      longitude: true
+    }
+  });
+
+  const toRadians = (degrees: number) => degrees * Math.PI / 180;
+  const distanceKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+    const dLat = toRadians(lat2 - lat1);
+    const dLon = toRadians(lon2 - lon1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
+      Math.sin(dLon / 2) ** 2;
+    return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  };
+
+  const data = properties
+    .map(property => ({
+      ...property,
+      distanceKm: Number(distanceKm(latitude, longitude, property.latitude!, property.longitude!).toFixed(2))
+    }))
+    .filter(property => property.distanceKm <= radiusKm)
+    .sort((a, b) => a.distanceKm - b.distanceKm);
+
+  res.json({ data, count: data.length, radiusKm, method: "Haversine" });
+}));
 app.post("/api/v1/properties", auth, allow(Role.ADMIN, Role.OWNER), asyncRoute(async (req, res) => {
   const parsed = z.object({ name: z.string().min(2).max(120), address: z.string().min(5), city: z.string().min(2), description: z.string().max(2000).optional(), latitude: z.number().min(-90).max(90).optional(), longitude: z.number().min(-180).max(180).optional() }).safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: { code: "VALIDATION_ERROR", details: parsed.error.flatten() } });

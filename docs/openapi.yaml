@@ -1,4 +1,4 @@
-﻿openapi: 3.0.3
+openapi: 3.0.3
 info:
   title: PropertySphere API
   version: 1.0.0
@@ -119,6 +119,46 @@ paths:
         '404':
           description: User not found
 
+  /api/v1/properties/nearby:
+    get:
+      operationId: getApiV1PropertiesNearby
+      tags: [Properties]
+      summary: Find nearby properties by geographic coordinates
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: latitude
+          required: true
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+        - in: query
+          name: longitude
+          required: true
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+        - in: query
+          name: radiusKm
+          required: false
+          schema:
+            type: number
+            minimum: 0
+            exclusiveMinimum: true
+            maximum: 500
+            default: 25
+      responses:
+        '200':
+          description: Nearby properties ordered by distance
+        '400':
+          description: Invalid geographic coordinates or radius
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
   /api/v1/properties:
     get:
       operationId: getApiV1Properties
