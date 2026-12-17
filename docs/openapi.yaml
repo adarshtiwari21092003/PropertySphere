@@ -1,19 +1,55 @@
-openapi: 3.0.3
+﻿openapi: 3.0.3
 info:
   title: PropertySphere API
   version: 1.0.0
-  description: Initial API contract. Extend this document whenever endpoints are added or changed.
+  description: API contract for PropertySphere property, listing, maintenance, application, lease and analytics services.
+
 servers:
   - url: http://localhost:4000
+    description: Local API
+  - url: https://propertysphere-api-nine.vercel.app
+    description: Deployed API
+
+tags:
+  - name: Health
+  - name: Authentication
+  - name: Properties
+  - name: Listings
+  - name: Inquiries
+  - name: Maintenance
+  - name: Applications
+  - name: Leases
+  - name: Analytics
+
 paths:
   /health:
     get:
-      summary: Service health
+      operationId: getHealth
+      security: []
+      tags: [Health]
+      summary: Check API health
       responses:
-        '200': { description: Healthy }
+        '200':
+          description: API is healthy
+
+  /api/v1/health/ready:
+    get:
+      operationId: getApiV1HealthReady
+      security: []
+      tags: [Health]
+      summary: Check API and database readiness
+      responses:
+        '200':
+          description: Database connection is ready
+        '500':
+          description: Readiness check failed
+
   /api/v1/auth/register:
     post:
-      summary: Register prospective tenant
+      operationId: postApiV1AuthRegister
+      security: []
+      tags: [Authentication]
+      summary: Register a prospective tenant
       requestBody:
         required: true
         content:
@@ -22,95 +58,456 @@ paths:
               type: object
               required: [name, email, password]
               properties:
-                name: { type: string, minLength: 2 }
-                email: { type: string, format: email }
-                password: { type: string, minLength: 10 }
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 80
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
+                  minLength: 10
+                  maxLength: 100
       responses:
-        '201': { description: Created }
-        '400': { description: Validation error }
+        '201':
+          description: Account created
+        '400':
+          description: Validation error
+        '409':
+          description: Email already exists
+
   /api/v1/auth/login:
     post:
-      summary: Login
+      operationId: postApiV1AuthLogin
+      security: []
+      tags: [Authentication]
+      summary: Authenticate a user and issue a JWT
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                password:
+                  type: string
       responses:
-        '200': { description: Token issued }
-        '401': { description: Invalid credentials }
+        '200':
+          description: Login successful; JWT returned
+        '400':
+          description: Validation error
+        '401':
+          description: Invalid credentials
+
+  /api/v1/auth/me:
+    get:
+      operationId: getApiV1AuthMe
+      tags: [Authentication]
+      summary: Get the authenticated user's profile
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Current user profile
+        '401':
+          description: Missing or invalid token
+        '404':
+          description: User not found
+
   /api/v1/properties:
     get:
-      summary: Search properties
+      operationId: getApiV1Properties
+      tags: [Properties]
+      summary: List properties visible to an administrator or owner
+      security:
+        - bearerAuth: []
       parameters:
         - in: query
           name: city
-          schema: { type: string }
+          schema:
+            type: string
         - in: query
           name: page
-          schema: { type: integer, minimum: 1 }
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
         - in: query
           name: limit
-          schema: { type: integer, minimum: 1, maximum: 50 }
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 12
       responses:
-        '200': { description: Paginated properties }
+        '200':
+          description: Paginated property results
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+
     post:
-      summary: Create property
-      security: [{ bearerAuth: [] }]
+      operationId: postApiV1Properties
+      tags: [Properties]
+      summary: Create a property
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, address, city]
+              properties:
+                name:
+                  type: string
+                  minLength: 2
+                  maxLength: 120
+                address:
+                  type: string
+                  minLength: 5
+                city:
+                  type: string
+                  minLength: 2
+                description:
+                  type: string
+                  maxLength: 2000
+                latitude:
+                  type: number
+                  minimum: -90
+                  maximum: 90
+                longitude:
+                  type: number
+                  minimum: -180
+                  maximum: 180
       responses:
-        '201': { description: Property created }
-        '403': { description: Forbidden }
+        '201':
+          description: Property created
+        '400':
+          description: Validation error
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+
   /api/v1/listings:
     get:
-      summary: Published listings
+      operationId: getApiV1Listings
+      security: []
+      tags: [Listings]
+      summary: List published property listings
       responses:
-        '200': { description: Listings }
+        '200':
+          description: Published listings
+
     post:
-      summary: Publish listing
-      security: [{ bearerAuth: [] }]
+      operationId: postApiV1Listings
+      tags: [Listings]
+      summary: Publish a property listing
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [propertyId, title, monthlyRent]
+              properties:
+                propertyId:
+                  type: string
+                title:
+                  type: string
+                  minLength: 4
+                monthlyRent:
+                  type: integer
+                  minimum: 1
       responses:
-        '201': { description: Listing created }
+        '201':
+          description: Listing created
+        '400':
+          description: Validation error
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+        '404':
+          description: Property not found
+
   /api/v1/inquiries:
     post:
-      summary: Submit inquiry
-      security: [{ bearerAuth: [] }]
+      operationId: postApiV1Inquiries
+      tags: [Inquiries]
+      summary: Submit an inquiry for a published listing
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [listingId, message]
+              properties:
+                listingId:
+                  type: string
+                message:
+                  type: string
+                  minLength: 5
+                  maxLength: 1000
       responses:
-        '201': { description: Inquiry created }
-  /api/v1/leases:
-    get:
-      summary: List leases visible to the caller
-      security: [{ bearerAuth: [] }]
-      responses:
-        '200': { description: Leases }
-  /api/v1/leases/{id}/activate:
-    post:
-      summary: Activate eligible lease after approval and signature stage
-      security: [{ bearerAuth: [] }]
-      parameters:
-        - in: path
-          name: id
-          required: true
-          schema: { type: string }
-      responses:
-        '200': { description: Activated }
-        '409': { description: Invalid state or overlapping lease }
+        '201':
+          description: Inquiry created
+        '400':
+          description: Validation error
+        '401':
+          description: Authentication required
+        '404':
+          description: Published listing not found
+
   /api/v1/maintenance:
     get:
+      operationId: getApiV1Maintenance
+      tags: [Maintenance]
       summary: List maintenance requests
-      security: [{ bearerAuth: [] }]
+      security:
+        - bearerAuth: []
       responses:
-        '200': { description: Maintenance requests }
+        '200':
+          description: Maintenance requests visible to the caller
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+
     post:
-      summary: Create maintenance request
-      security: [{ bearerAuth: [] }]
+      operationId: postApiV1Maintenance
+      tags: [Maintenance]
+      summary: Create a maintenance request
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [propertyId, title, description]
+              properties:
+                propertyId:
+                  type: string
+                unitLabel:
+                  type: string
+                title:
+                  type: string
+                  minLength: 4
+                  maxLength: 120
+                description:
+                  type: string
+                  minLength: 10
+                  maxLength: 2000
       responses:
-        '201': { description: Created }
+        '201':
+          description: Maintenance request created
+        '400':
+          description: Validation error
+        '401':
+          description: Authentication required
+        '403':
+          description: Ownership or active lease requirement not met
+        '404':
+          description: Property not found
+
   /api/v1/maintenance/{id}/status:
     patch:
-      summary: Update maintenance status
-      security: [{ bearerAuth: [] }]
+      operationId: patchApiV1MaintenanceIdStatus
+      tags: [Maintenance]
+      summary: Update maintenance request status
+      security:
+        - bearerAuth: []
       parameters:
         - in: path
           name: id
           required: true
-          schema: { type: string }
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [OPEN, ASSIGNED, IN_PROGRESS, RESOLVED, CANCELLED]
       responses:
-        '200': { description: Updated }
+        '200':
+          description: Maintenance status updated
+        '400':
+          description: Validation error
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+        '404':
+          description: Maintenance request not found
+
+  /api/v1/applications:
+    post:
+      operationId: postApiV1Applications
+      tags: [Applications]
+      summary: Apply for a listed unit
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [unitId]
+              properties:
+                unitId:
+                  type: string
+                  minLength: 1
+      responses:
+        '201':
+          description: Application submitted
+        '400':
+          description: Validation error
+        '401':
+          description: Authentication required
+        '404':
+          description: Unit not found
+        '409':
+          description: Unit is not listed, occupied or already applied for
+
+    get:
+      operationId: getApiV1Applications
+      tags: [Applications]
+      summary: List applications visible to an administrator or owner
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Application list
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+
+  /api/v1/applications/{id}/status:
+    patch:
+      operationId: patchApiV1ApplicationsIdStatus
+      tags: [Applications]
+      summary: Review, approve or reject an application
+      description: Approval requires startDate, endDate and positive rent. Approval creates a pending-signature lease.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [UNDER_REVIEW, APPROVED, REJECTED]
+                startDate:
+                  type: string
+                  format: date-time
+                endDate:
+                  type: string
+                  format: date-time
+                rent:
+                  type: integer
+                  minimum: 1
+      responses:
+        '200':
+          description: Application updated
+        '400':
+          description: Validation error or missing lease terms
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions or ownership mismatch
+        '404':
+          description: Application not found
+        '409':
+          description: Invalid application state or overlapping lease
+
+  /api/v1/leases:
+    get:
+      operationId: getApiV1Leases
+      tags: [Leases]
+      summary: List leases visible to the caller
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Lease list
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+
+  /api/v1/leases/{id}/activate:
+    post:
+      operationId: postApiV1LeasesIdActivate
+      tags: [Leases]
+      summary: Activate a pending-signature lease
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Lease activated
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions or ownership mismatch
+        '404':
+          description: Lease not found
+        '409':
+          description: Invalid lease state or overlapping active lease
+
+  /api/v1/analytics/summary:
+    get:
+      operationId: getApiV1AnalyticsSummary
+      tags: [Analytics]
+      summary: Get property portfolio summary
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Counts for properties, units, active leases, open maintenance and occupancy rate
+        '401':
+          description: Authentication required
+        '403':
+          description: Insufficient permissions
+
 components:
   securitySchemes:
     bearerAuth:
